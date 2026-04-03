@@ -35,20 +35,6 @@ const CONSTANTS = {
   },
 
   DEFAULT_SORT: 'date-desc',
-
-  // Supported currencies: { code, symbol, locale, decimals }
-  CURRENCIES: [
-    { code: 'IDR', symbol: 'Rp',  locale: 'id-ID', decimals: 0 },
-    { code: 'USD', symbol: '$',   locale: 'en-US', decimals: 2 },
-    { code: 'EUR', symbol: '€',   locale: 'de-DE', decimals: 2 },
-    { code: 'GBP', symbol: '£',   locale: 'en-GB', decimals: 2 },
-    { code: 'JPY', symbol: '¥',   locale: 'ja-JP', decimals: 0 },
-    { code: 'SGD', symbol: 'S$',  locale: 'en-SG', decimals: 2 },
-    { code: 'MYR', symbol: 'RM',  locale: 'ms-MY', decimals: 2 },
-    { code: 'AUD', symbol: 'A$',  locale: 'en-AU', decimals: 2 },
-  ],
-
-  DEFAULT_CURRENCY: 'IDR',
 };
 
 /* ── STORE ──────────────────────────────────────────────────── */
@@ -59,7 +45,6 @@ const Store = (() => {
     categories:    [],
     budgets:       [],
     theme:         'light',
-    currency:      CONSTANTS.DEFAULT_CURRENCY,
     filter:        { category: null },
     sort:          CONSTANTS.DEFAULT_SORT,
     currentMonth:  { year: new Date().getFullYear(), month: new Date().getMonth() + 1 },
@@ -91,8 +76,6 @@ const Store = (() => {
       state.categories   = Array.isArray(parsed.categories)   ? parsed.categories   : [];
       state.budgets      = Array.isArray(parsed.budgets)      ? parsed.budgets      : [];
       state.theme        = (parsed.theme === 'dark' || parsed.theme === 'light') ? parsed.theme : 'light';
-      state.currency     = CONSTANTS.CURRENCIES.some(c => c.code === parsed.currency)
-        ? parsed.currency : CONSTANTS.DEFAULT_CURRENCY;
 
       // If categories are empty after loading, seed defaults
       if (state.categories.length === 0) {
@@ -117,7 +100,6 @@ const Store = (() => {
         categories:   state.categories,
         budgets:      state.budgets,
         theme:        state.theme,
-        currency:     state.currency,
       };
       localStorage.setItem(CONSTANTS.STORAGE_KEY, JSON.stringify(payload));
     } catch (_e) {
@@ -208,14 +190,6 @@ const Store = (() => {
     save();
   }
 
-  /** Update currency and persist */
-  function setCurrency(code) {
-    if (CONSTANTS.CURRENCIES.some(c => c.code === code)) {
-      state.currency = code;
-      save();
-    }
-  }
-
   /** Update category filter (in-memory only) */
   function setFilter(category) {
     state.filter.category = category || null;
@@ -242,7 +216,6 @@ const Store = (() => {
     deleteCategory,
     setBudget,
     setTheme,
-    setCurrency,
     setFilter,
     setSort,
     setCurrentMonth,
@@ -470,9 +443,7 @@ const ChartRenderer = (() => {
   }
 
   function _formatCurrency(n) {
-    const cur = CONSTANTS.CURRENCIES.find(c => c.code === Store.state.currency)
-      || CONSTANTS.CURRENCIES[0];
-    return cur.symbol + Math.abs(n).toLocaleString(cur.locale, { minimumFractionDigits: cur.decimals, maximumFractionDigits: cur.decimals });
+    return '$' + Math.abs(n).toFixed(2);
   }
 
   return { draw, drawEmpty };
@@ -487,10 +458,8 @@ const DOMRenderer = (() => {
 
   /* ── Helpers ── */
   function _formatCurrency(n) {
-    const cur = CONSTANTS.CURRENCIES.find(c => c.code === Store.state.currency)
-      || CONSTANTS.CURRENCIES[0];
-    const abs = Math.abs(n).toLocaleString(cur.locale, { minimumFractionDigits: cur.decimals, maximumFractionDigits: cur.decimals });
-    return (n < 0 ? '-' : '') + cur.symbol + abs;
+    const abs = Math.abs(n).toFixed(2);
+    return (n < 0 ? '-' : '') + '$' + abs;
   }
 
   function _formatDate(iso) {
@@ -715,7 +684,7 @@ const DOMRenderer = (() => {
       legendEl.innerHTML = segments.map(seg => `
         <div class="legend-item${seg.overBudget ? ' over-budget' : ''}">
           <span class="legend-swatch" style="background-color:${seg.color}"></span>
-          <span class="legend-label">${_escHtml(seg.label)}: ${_formatCurrency(seg.amount)}${seg.overBudget ? ' ⚠️' : ''}</span>
+          <span class="legend-label">${_escHtml(seg.label)}: $${seg.amount.toFixed(2)}${seg.overBudget ? ' ⚠️' : ''}</span>
         </div>
       `.trim()).join('');
     }
@@ -767,22 +736,22 @@ const DOMRenderer = (() => {
         <span class="summary-label">
           <span class="category-badge" style="background-color:${_getCategoryColor(item.name)}">${_escHtml(item.name)}</span>
         </span>
-        <span class="summary-value expense">${_formatCurrency(-item.total)}</span>
+        <span class="summary-value expense">-$${item.total.toFixed(2)}</span>
       </div>
     `.trim()).join('');
 
     contentEl.innerHTML = `
       <div class="summary-row">
         <span class="summary-label">Total Income</span>
-        <span class="summary-value income">${_formatCurrency(totalIncome)}</span>
+        <span class="summary-value income">+$${totalIncome.toFixed(2)}</span>
       </div>
       <div class="summary-row">
         <span class="summary-label">Total Expenses</span>
-        <span class="summary-value expense">${_formatCurrency(-totalExpenses)}</span>
+        <span class="summary-value expense">-$${totalExpenses.toFixed(2)}</span>
       </div>
       <div class="summary-row">
         <span class="summary-label">Net Balance</span>
-        <span class="summary-value ${netClass}">${_formatCurrency(netBalance)}</span>
+        <span class="summary-value ${netClass}">${netBalance >= 0 ? '+' : ''}$${netBalance.toFixed(2)}</span>
       </div>
       ${breakdownRows.length ? `
         <div class="summary-breakdown">
@@ -851,7 +820,7 @@ const DOMRenderer = (() => {
           <div class="budget-progress" title="${pct.toFixed(0)}% used">
             <div class="budget-progress-bar" style="width:${pct}%"></div>
           </div>
-          <span class="budget-item-amounts">${_formatCurrency(spent)} / ${_formatCurrency(budget.limitAmount)}</span>
+          <span class="budget-item-amounts">$${spent.toFixed(2)} / $${budget.limitAmount.toFixed(2)}</span>
         </div>
       `.trim();
     }).join('');
@@ -863,14 +832,6 @@ const DOMRenderer = (() => {
     document.documentElement.setAttribute('data-theme', theme);
     const icon = document.getElementById('theme-icon');
     if (icon) icon.textContent = theme === 'dark' ? '☀️' : '🌙';
-  }
-
-  /* ── renderCurrency ── */
-  function renderCurrency() {
-    const sel = document.getElementById('currency-select');
-    if (sel && sel.value !== Store.state.currency) {
-      sel.value = Store.state.currency;
-    }
   }
 
   /* ── HTML escape helper ── */
@@ -892,7 +853,6 @@ const DOMRenderer = (() => {
     renderChart();
     renderMonthlySummary();
     renderTheme();
-    renderCurrency();
   }
 
   return {
@@ -906,7 +866,6 @@ const DOMRenderer = (() => {
     renderMonthlySummary,
     renderBudgetIndicators,
     renderTheme,
-    renderCurrency,
     renderAll,
   };
 })();
@@ -1139,16 +1098,6 @@ const Controller = (() => {
     }
   }
 
-  /* ── Currency select ── */
-  function _wireCurrencySelect() {
-    const sel = document.getElementById('currency-select');
-    if (!sel) return;
-    sel.addEventListener('change', () => {
-      Store.setCurrency(sel.value);
-      DOMRenderer.renderAll();
-    });
-  }
-
   /* ── 10.8 Storage error banner ── */
   function _wireStorageErrorBanner() {
     if (!Store.storageError) return;
@@ -1213,7 +1162,6 @@ const Controller = (() => {
     _wireBudgetForm();
     _wireMonthNav();
     _wireThemeToggle();
-    _wireCurrencySelect();
 
     // Initial render
     DOMRenderer.renderAll();
