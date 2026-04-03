@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sample Expense &amp; Budget Visualizer</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Storage error banner (hidden by default) -->
+  <div id="storage-error-banner" class="error-banner hidden" role="alert" aria-live="polite">
+    <span>⚠️ Could not load saved data. Running with empty state for this session.</span>
+    <button class="banner-close" aria-label="Dismiss">✕</button>
+  </div>
+
+  <div class="app-wrapper">
+    <!-- Header -->
+    <header class="app-header">
+      <h1 class="app-title">💰 Budget Visualizer</h1>
+      <div class="header-controls">
+        <select id="currency-select" class="currency-select" aria-label="Select currency" title="Change currency">
+          <option value="IDR">🇮🇩 IDR</option>
+          <option value="USD">🇺🇸 USD</option>
+          <option value="EUR">🇪🇺 EUR</option>
+          <option value="GBP">🇬🇧 GBP</option>
+          <option value="JPY">🇯🇵 JPY</option>
+          <option value="SGD">🇸🇬 SGD</option>
+          <option value="MYR">🇲🇾 MYR</option>
+          <option value="AUD">🇦🇺 AUD</option>
+        </select>
+        <button id="theme-toggle" class="btn btn-icon" aria-label="Toggle dark/light mode" title="Toggle theme">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- Balance Section -->
+      <section class="balance-section card" aria-label="Current balance">
+        <p class="balance-label">Total Balance</p>
+        <p id="balance-display" class="balance-amount">$0.00</p>
+      </section>
+
+      <!-- Transaction Form -->
+      <section class="card" aria-label="Add transaction">
+        <h2 class="section-title">Add Transaction</h2>
+        <form id="transaction-form" novalidate>
+          <div class="form-group">
+            <label for="tx-description">Description</label>
+            <input
+              type="text"
+              id="tx-description"
+              name="description"
+              placeholder="e.g. Grocery run"
+              autocomplete="off"
+            />
+            <span class="field-error" id="error-description" aria-live="polite"></span>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="tx-amount">Amount</label>
+              <input
+                type="number"
+                id="tx-amount"
+                name="amount"
+                placeholder="e.g. -25.50 or 1200"
+                step="0.01"
+              />
+              <span class="field-error" id="error-amount" aria-live="polite"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="tx-type">Type</label>
+              <select id="tx-type" name="type">
+                <option value="expense">Expense (−)</option>
+                <option value="income">Income (+)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="tx-category">Category</label>
+              <select id="tx-category" name="category">
+                <option value="">— Select —</option>
+              </select>
+              <span class="field-error" id="error-category" aria-live="polite"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="tx-date">Date</label>
+              <input type="date" id="tx-date" name="date" />
+              <span class="field-error" id="error-date" aria-live="polite"></span>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full">Add Transaction</button>
+        </form>
+      </section>
+
+      <!-- Filter & Sort Controls -->
+      <section class="card" aria-label="Filter and sort transactions">
+        <h2 class="section-title">Filter &amp; Sort</h2>
+        <div class="filter-row">
+          <div class="form-group">
+            <label for="filter-category">Category</label>
+            <select id="filter-category">
+              <option value="">All Categories</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sort-option">Sort by</label>
+            <select id="sort-option">
+              <option value="date-desc">Date (newest first)</option>
+              <option value="date-asc">Date (oldest first)</option>
+              <option value="amount-asc">Amount (low → high)</option>
+              <option value="amount-desc">Amount (high → low)</option>
+              <option value="category-az">Category (A–Z)</option>
+            </select>
+          </div>
+          <button id="clear-filters" class="btn btn-secondary">Clear Filters</button>
+        </div>
+      </section>
+
+      <!-- Transaction List -->
+      <section class="card" aria-label="Transaction history">
+        <h2 class="section-title">Transactions</h2>
+        <ul id="transaction-list" class="transaction-list" aria-label="Transaction list">
+          <li class="empty-state" id="tx-empty-msg">No transactions yet. Add one above!</li>
+        </ul>
+      </section>
+
+      <!-- Chart Section -->
+      <section class="card chart-section" aria-label="Spending chart">
+        <h2 class="section-title">Spending by Category</h2>
+        <div class="chart-container">
+          <canvas id="spending-chart" width="300" height="300" aria-label="Spending donut chart" role="img"></canvas>
+          <p id="chart-empty-msg" class="chart-empty hidden">No expense data to display.</p>
+        </div>
+        <div id="chart-legend" class="chart-legend" aria-label="Chart legend"></div>
+      </section>
+
+      <!-- Monthly Summary Section -->
+      <section class="card" aria-label="Monthly summary">
+        <h2 class="section-title">Monthly Summary</h2>
+        <div class="month-nav" aria-label="Month navigation">
+          <button id="prev-month" class="btn btn-icon" aria-label="Previous month">‹</button>
+          <span id="current-month-label" class="month-label">Loading…</span>
+          <button id="next-month" class="btn btn-icon" aria-label="Next month">›</button>
+        </div>
+        <div id="monthly-summary-content" class="monthly-summary-content">
+          <p class="empty-state">No data for this month.</p>
+        </div>
+      </section>
+
+      <!-- Budget Management Section -->
+      <section class="card" aria-label="Budget management">
+        <h2 class="section-title">Budget Limits</h2>
+        <div id="budget-indicators" class="budget-indicators"></div>
+        <form id="budget-form" class="budget-form" novalidate>
+          <h3 class="subsection-title">Set Budget Limit</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="budget-category">Category</label>
+              <select id="budget-category">
+                <option value="">— Select —</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="budget-amount">Monthly Limit ($)</label>
+              <input type="number" id="budget-amount" placeholder="e.g. 200" min="0.01" step="0.01" />
+              <span class="field-error" id="error-budget-amount" aria-live="polite"></span>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Set Limit</button>
+        </form>
+      </section>
+
+      <!-- Category Management Section -->
+      <section class="card" aria-label="Category management">
+        <h2 class="section-title">Manage Categories</h2>
+        <form id="category-form" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="new-category-name">New Category Name</label>
+              <input type="text" id="new-category-name" placeholder="e.g. Subscriptions" autocomplete="off" />
+              <span class="field-error" id="error-category-name" aria-live="polite"></span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-align-end">Add Category</button>
+          </div>
+        </form>
+        <ul id="category-list" class="category-list" aria-label="Category list"></ul>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Data stored locally in your browser. No server required.</p>
+    </footer>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
